@@ -10,7 +10,7 @@
 <body>
   <main class="frame">
     <header>
-      <h1>Tania's Cloud Dashboard</h1>
+      <h1 id="greeting">Tania's Cloud Dashboard</h1>
       <div id="clock"></div>
     </header>
 
@@ -63,12 +63,21 @@
   </main>
 
   <script>
+    // Greeting that follows the time of day
+    function greetingFor(hour) {
+      if (hour >= 5 && hour < 12)  return "Good morning, Tania";
+      if (hour >= 12 && hour < 18) return "Good afternoon, Tania";
+      if (hour >= 18 && hour < 22) return "Good evening, Tania";
+      return "Working late, Tania?";
+    }
+
     // Header clock: today's date and time, refreshed every 30 seconds
     function updateClock() {
       const now = new Date();
       const date = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
       const time = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
       document.getElementById("clock").textContent = `${date} · ${time}`;
+      document.getElementById("greeting").textContent = greetingFor(now.getHours());
     }
     updateClock();
     setInterval(updateClock, 30000);

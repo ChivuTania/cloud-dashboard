@@ -1,0 +1,42 @@
+name: Promote app version to latest
+
+on: 
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to send 100% of traffic to (e.g. v0.4.1)"
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Log in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    
+      - name: Send all traffic to specified version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          RG=clouddash-prod-weu-rg
+          APP=clouddash-prod-weu-ca
+          TARGET="$APP--${VERSION//./-}"
+
+          # Target gets 100; every other revision in the traffic list is set to 0 explicitly
+          ARGS="latest=0 $TARGET=100"
+          for r in $(az containerapp ingress traffic show -g $RG -n $APP --query "[?revisionName && revisionName!='$TARGET'].revisionName" -o tsv); do
+            ARGS="$ARGS $r=0"
+          done
+          az containerapp ingress traffic set -g $RG -n $APP --revision-weight $ARGS -o none
+          az containerapp ingress traffic show -g $RG -n $APP -o table
+

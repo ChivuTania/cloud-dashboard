@@ -28,14 +28,29 @@ jobs:
       - name: Log in to the registry
         run: az acr login --name clouddashprodweuacr
 
-      - name: Build, push, and deploy the version
+      - name: Build, push, and deploy the version at 0% traffic for testing
         run: |
+          RG=clouddash-prod-weu-rg
+          APP=clouddash-prod-weu-ca
           LOGIN_SERVER=$(az acr show --name clouddashprodweuacr --query loginServer -o tsv)
           IMAGE="$LOGIN_SERVER/cloud-dashboard:$GITHUB_REF_NAME"
+          SUFFIX="${GITHUB_REF_NAME//./-}"
+
           docker build -t "$IMAGE" app
           docker push "$IMAGE"
+
+          #Pin traffic by name of the current live revision
+          LIVE=$(az containerapp ingress traffic show -g $RG -n $APP --query "[?weight > \`0\`].revisionName | [0]" -o tsv)
+          az containerapp ingress traffic set -g $RG -n $APP --revision-weight latest=0 "$LIVE=100" -o none
+
+          # Deploy the new revision (it gets 0%)
           az containerapp update \
             --name clouddash-prod-weu-ca \
             --resource-group clouddash-prod-weu-rg \
             --image "$IMAGE" \
             --revision-suffix "${GITHUB_REF_NAME//./-}"
+          
+           # Print testing link
+          URL=$(az containerapp revision show -g $RG -n $APP --revision "$APP--$SUFFIX" --query properties.fqdn -o tsv)
+          echo "### $GITHUB_REF_NAME deployed at 0% traffic" >> "$GITHUB_STEP_SUMMARY"
+          echo "Test it at https://$URL — then run **Promote** with \`$GITHUB_REF_NAME\`." >> "$GITHUB_STEP_SUMMARY"
